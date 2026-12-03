@@ -1,18 +1,20 @@
 Buildserver
 ===========
 
-This repo contains a bashscript fetching our pdf documents from GitHub releases and a little python "client" for querying the buildstatus. And there are also some svg batches for the buildstatus.
+This repo contains a bashscript fetching our pdf documents from GitHub releases and a little python "client" for querying the buildstatus.
 
 Usage Server
 ------------
 
- 1. Copy the [`config.cfg.example`](config.cfg.example) to `config.example`.
+ 1. Copy the [`config.cfg.example`](config.cfg.example) to `config.cfg`.
 
  1. "Register" the name of each repo to be fetched in the `$repos` variable in `config.cfg`.
 
- 1. Run [`build_cron.sh check`](build_cron.sh) in a cronjob as often as you like - it will return if the last build is still running. It runs a build if one was triggered or if the last one is older than one hour, so that a lost trigger does not leave outdated files forever.
+ 1. Run [`build_cron.sh check`](build_cron.sh) as often as you like (in the container, [`run_always.sh`](run_always.sh) does this in a loop) - it will return if the last build is still running. It runs a build if one was triggered or if the last one is older than one hour, so that a lost trigger does not leave outdated files forever.
  
- 1. from time to time, run `build_cron.sh clean` to trigger a complete fetch and a warning for output dirs which are no longer updated. `build_cron.sh force` does the same without the warning.
+ 1. Each run rebuilds the whole output dir from the releases and replaces the old one, so output of repos which are no longer in the config disappears. If fetching a repo fails, its previous files are kept.
+ 
+ 1. `build_cron.sh force` fetches all repos at once, `build_cron.sh force_queued` only marks a fetch as pending.
  
  1. setup a webhook to `trigger_build.php`. Enable it for the event "release": the output of a repo changes when its GitHub Action has finished and created the release.
 
@@ -23,14 +25,11 @@ Fetching releases
 
 The buildserver does not build anything. For each repo in `$repos`, the file `output.tar.gz` is downloaded from the latest GitHub release of the repo (`<REPO_URL_PREFIX><repo>/releases/latest/download/output.tar.gz`) and its content is published like the `output/` directory of a built repo. If the download fails, the previously published files are kept.
 
-The release is created by a GitHub Action in the repo itself (see `pdf.yml` in [document-dummy](https://github.com/fau-fablab/document-dummy)). `$repos_release` is still accepted and handled like `$repos`.
+The release is created by a GitHub Action in the repo itself (see `pdf.yml` in [document-dummy](https://github.com/fau-fablab/document-dummy)).
 
 ```bash
-# Usage:
-# fetch all specified repos
+# Usage: fetch all specified repos
 ./build.sh
-# fetch only the 6th and later repos
-./build.sh 6
 ```
 
 Repository setup
@@ -51,7 +50,7 @@ examples:
 Usage Client:
 -------------
 
- 1. Copy the [`config.cfg.example`](config.cfg.example) to `config.example`.
+ 1. Copy the [`config.cfg.example`](config.cfg.example) to `config.cfg`.
 
  2. Adapt the buildserver url in `config.cfg`
 
